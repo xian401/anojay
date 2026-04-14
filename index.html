@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ITE-399</title>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        // Website Protection: Redirect to login if user is not authenticated
+        if (!localStorage.getItem('studentEmail')) {
+            window.location.href = 'login.html';
+        }
+    </script>
+</head>
+
+<body>
+    <!-- Skeleton Loading Screen -->
+    <div id="skeletonLoader" class="skeleton-overlay">
+        <div class="skeleton-block" style="width: 100%; height: 60px; margin-bottom: 40px;"></div>
+        <div class="skeleton-block" style="width: 60%; height: 50px; margin-bottom: 20px;"></div>
+        <div class="skeleton-block" style="width: 40%; height: 20px; margin-bottom: 50px;"></div>
+        <div style="display: flex; gap: 20px;">
+            <div class="skeleton-block" style="flex: 1; height: 300px;"></div>
+            <div class="skeleton-block" style="flex: 1; height: 300px;"></div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer"></div>
+
+    <nav>
+        <a href="#home" class="logo">Students Complaint & Feedback Management</a>
+        <div class="nav-links">
+            <a href="#home">Home</a>
+            <a href="#about">About</a>
+            <a href="#services">Categories</a>
+            <a href="#submit">Submit</a>
+            <a href="#track">Track</a>
+            <a href="#" onclick="handleLogout(event)"     
+            style="font-size: 20px;" class="logout-symbol">➜]</a>
+        </div>
+    </nav>
+
+    <!-- Custom Popup Modal -->
+    <div id="popupOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;justify-content:center;align-items:center;">
+        <div id="popupCard" style="background:#fff;border-radius:12px;padding:36px 32px 28px;width:340px;max-width:90vw;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.25);animation:slideUp 0.25s cubic-bezier(.4,0,.2,1);">
+            <div id="popupIcon" style="display:none;"></div>
+            <div id="popupTitle" style="font-size:1.1rem;font-weight:700;color:#222;margin-bottom:8px;"></div>
+            <div id="popupMsg" style="font-size:0.92rem;color:#666;margin-bottom:24px;line-height:1.5;"></div>
+            <div id="popupActions" style="display:flex;gap:10px;justify-content:center;"></div>
+        </div>
+    </div>
+    <style>
+        @keyframes slideUp { from { transform:translateY(30px);opacity:0;} to {transform:translateY(0);opacity:1;} }
+        .ppbtn{padding:10px 26px;border:none;border-radius:6px;font-weight:600;font-size:0.92rem;cursor:pointer;transition:background 0.2s,transform 0.1s;}
+        .ppbtn:active{transform:scale(0.97);}
+        .ppbtn-cancel{background:#f0f0f0;color:#555;}
+        .ppbtn-cancel:hover{background:#e0e0e0;}
+        .ppbtn-danger{background:#c0392b;color:#fff;}
+        .ppbtn-danger:hover{background:#a93226;}
+        .ppbtn-ok{background:#3a4f24;color:#fff;}
+        .ppbtn-ok:hover{background:#2d3d1a;}
+
+        /* Loading Screen Styles */
+        .loading-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(30, 50, 20, 0.98);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            color: white;
+            backdrop-filter: blur(10px);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .loader-spinner {
+            width: 50px; height: 50px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-left-color: white;
+            border-radius: 50%;
+            animation: spin-load 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        @keyframes spin-load { to { transform: rotate(360deg); } }
+        .loading-text { font-size: 1.1rem; letter-spacing: 1px; font-weight: 500; }
+
+        /* SKELETON LOADING STYLES */
+        .skeleton-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #1a2a10; z-index: 10001; display: flex; flex-direction: column; padding: 50px;
+        }
+        .skeleton-block {
+            background: rgba(255, 255, 255, 0.05);
+            background: linear-gradient(110deg, rgba(255,255,255,0.05) 8%, rgba(255,255,255,0.1) 18%, rgba(255,255,255,0.05) 33%);
+            border-radius: 5px; background-size: 200% 100%;
+            animation: 1.5s shine-overlay linear infinite;
+        }
+        @keyframes shine-overlay {
+            to { background-position-x: -200%; }
+        }
+
+        /* TOAST NOTIFICATION STYLES */
+        #toastContainer {
+            position: fixed; top: 20px; right: 20px; z-index: 10002;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .toast {
+            background: #fff; border-radius: 8px; padding: 15px 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border-left: 5px solid #3a4f24;
+            display: flex; align-items: center; gap: 12px;
+            transform: translateX(120%); transition: transform 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            min-width: 280px;
+        }
+        .toast.show { transform: translateX(0); }
+        .toast-success { border-left-color: #27ae60; }
+        .toast-error { border-left-color: #c0392b; }
+        .toast-info { border-left-color: #3498db; }
+        .toast-icon { font-size: 1.2rem; }
+        .toast-content h4 { margin: 0; font-size: 0.95rem; color: #333; }
+        .toast-content p { margin: 0; font-size: 0.85rem; color: #666; }
+    </style>
+
+    <header id="home" class="hero">
+        <img src="ha.jpg" alt="Home Background" class="hero-img">
+        <div class="hero-content">
+            <h1>We Help Students Grow <span>And Resolve</span></h1>
+            <br>
+            <a href="#submit" class="btn btn-gold" onclick="setMode('complaint')">File a Complaint</a>
+            <a href="#submit" class="btn btn-white" onclick="setMode('feedback')">Give Feedback</a>
+        </div>
+    </header>
+
+    <section id="about" class="about-container">
+        <div class="about-text">
+            <h2>Your Voice <span>Matters</span></h2>
+            <div class="gold-line"></div>
+            <p>Our Student Complaint and Feedback Management <br>is built on the fundamental belief that every voice
+                matters. <br> <br>In a large academic environment, it is easy for individual concerns to feel lost in the noise,
+                but we recognize that progress is driven by the diverse perspectives of our students. </p>
+            <p>By ensuring that every voice is captured, tracked, and respected, we move beyond simple problem-solving
+                and toward a culture of mutual respect and continuous growth.</p>
+            <a href="#submit" class="btn btn-gold">Get Started</a>
+        </div>
+        <div class="about-image">
+            <img src="talk.jpg" alt="Student Life">
+        </div>
+    </section>
+
+    <section id="services" class="services-section">
+        <h2>Categories</h2>
+        <div class="gold-line" style="margin: 10px auto;"></div>
+        <div class="grid">
+            <div class="service-card">
+                <span class="card-icon">🏢</span>
+                <h3>Rooms & Facilities</h3>
+                <p>Feedback / Report issues with AC, lighting, furniture, or classroom maintenance.</p>
+            </div>
+
+            <div class="service-card">
+                <span class="card-icon">🍴</span>
+                <h3>Cafeteria</h3>
+                <p>Feedback / Report issues on food quality, hygiene, and dining hall services.</p>
+            </div>
+
+            <div class="service-card">
+                <span class="card-icon">🎓</span>
+                <h3>School Concern & Feedbacks</h3>
+                <p>General administrative issues, security, or student service feedback.</p>
+            </div>
+
+            <div class="service-card">
+                <span class="card-icon">💻</span>
+                <h3>IT Concern & Feedbacks</h3>
+                <p>Feedback / Report issues with the student portal, SIS, internet connection, or other technical
+                    problems. </p>
+            </div>
+        </div>
+    </section>
+
+    <section id="submit" class="form-section">
+        <h2>SUBMISSION FORM</h2>
+        <div class="gold-line" style="margin: 10px auto;"></div>
+
+        <div class="toggle-group">
+            <div id="cToggle" class="toggle-btn active-comp" onclick="setMode('complaint')">FILE COMPLAINT</div>
+            <div id="fToggle" class="toggle-btn" onclick="setMode('feedback')">GIVE FEEDBACK</div>
+        </div>
+
+        <!-- CHANGED: added action to submit.php -->
+        <form class="feedback-form" id="mainForm" action="" method="POST">
+            <input type="hidden" id="submissionType" name="submissionType" value="Complaint">
+
+            <!-- Professional Identity Selection -->
+            <label>Identity</label>
+            <div class="identity-radio-group">
+                <label class="identity-option">
+                    <input type="radio" name="identityType" value="anonymous">
+                    <span class="identity-option-icon">👤</span>
+                    <span class="identity-option-label">Anonymous</span>
+                </label>
+                <label class="identity-option">
+                    <input type="radio" name="identityType" value="identified">
+                    <span class="identity-option-icon">🪪</span>
+                    <span class="identity-option-label">Student ID</span>
+                </label>
+            </div>
+
+            <!-- Student Number -->
+            <div id="studentNumberField" style="display: none;">
+                
+                
+                <input type="text" id="studentNumber" name="studentNumber" placeholder="e.g. 03-01-2526-12345"
+                    maxlength="20" pattern="[0-9\-]+" oninput="this.value = this.value.replace(/[^0-9\-]/g, '');">
+            </div>
+
+            <label>Categories</label>
+            <select name="category" required>
+                <option value="Rooms &amp; Facilities">Rooms &amp; Facilities</option>
+                <option value="Cafeteria">Cafeteria</option>
+                <option value="School Concern &amp; Feedbacks">School Concern &amp; Feedbacks</option>
+                <option value="IT Concern &amp; Feedbacks">IT Concern &amp; Feedbacks</option>
+            </select>
+
+            <label>Subject</label>
+            <input type="text" name="subject" placeholder=" " required>
+
+            <label>Details</label>
+            <textarea rows="5" id="detailText" name="details" placeholder="Describe the complaint..."
+                required></textarea>
+
+<button type="submit" class="submit-btn" id="submitBtn">SUBMIT</button>
+<button type="button" class="reset-btn" id="resetBtn" style="margin-top: 10px; background: #6c757d; color: white;">Reset Form</button>
+        </form>
+    </section>
+
+    <!-- Ticket Number Modal -->
+    <div id="ticketModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h2>Submission Successful!</h2>
+            <p>Your ticket number is:</p>
+            <div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 15px;">
+                <div class="ticket-number-display" id="ticketNumberDisplay" style="margin: 0; padding: 10px 15px;"></div>
+                <button type="button" onclick="copyTicket()" class="submit-btn" style="width: auto; padding: 12px 20px; margin: 0; background-color: #d4af37; color: #fff;">Copy</button>
+            </div>
+            <p style="font-size: 0.9em; color: #d9534f; font-weight: bold; margin-top: 15px;">Note: please copy the code to track your submission</p>
+            <button class="submit-btn" onclick="closeTicketModal()" style="margin-top: 20px;">Close</button>
+        </div>
+    </div>
+
+    <!-- Track Ticket Section -->
+    <section id="track" class="track-section">
+        <h2>Track Your Ticket</h2>
+        <div class="gold-line" style="margin: 10px auto;"></div>
+        <p>Enter your ticket number to check the status of your complaint or feedback.</p>
+
+        <form class="track-form" id="trackForm">
+            <div style="display: flex; gap: 0; margin-bottom: 20px; align-items: center;">
+                <input type="text" id="searchTicket" placeholder="e.g. TKT-20260330-12345" required style="flex: 1;">
+                <button type="submit" class="submit-btn"
+                    style="flex: 0 0 auto; width: auto; padding: 12px 15px; margin: 0; margin-bottom:20px; border-radius: 0 4px 4px 0;">Search</button>
+            </div>
+        </form>
+
+        <!-- Track Result -->
+        <div id="trackResult" style="display: none; margin-top: 30px;">
+            <div class="ticket-result">
+                <div class="result-item">
+                    <strong>Ticket Number:</strong>
+                    <span id="resultTicketNumber"></span>
+                </div>
+                <div class="result-item">
+                    <strong>Status:</strong>
+                    <span id="resultStatus" class="status-badge"></span>
+                </div>
+                <button class="submit-btn" onclick="resetTrack()" style="margin-top: 10px;">Search Another
+                    Ticket</button>
+            </div>
+        </div>
+
+        <!-- No Result -->
+        <div id="trackNoResult"
+            style="display: none; margin-top: 30px; text-align: center; color: #d9534f; font-weight: bold;">
+            <p>Ticket not found. Please check the ticket number and try again.</p>
+            <button class="submit-btn" onclick="resetTrack()" style="margin-top: 10px;">Try Again</button>
+        </div>
+    </section>
+
+    <footer class="footer-professional">
+        <div class="footer-grid">
+            <div class="footer-about">
+                <h3>Need Immediate Assistance?</h3>
+                <div class="assistance-note">
+                    If your concern is urgent or involves a matter of immediate safety, please do not wait for a website response! 
+                    <br><br>
+                    <strong>Contact the Developer Team or visit the Center for Student Development and Leadership (CSDL) immediately.</strong>
+                </div>
+            </div>
+
+<div class="footer-members">
+                <h3>Website Developers</h3>
+                <ul class="dev-list" style="font-family: Tahoma, Geneva, Verdana, sans-serif;">
+                    <li class="dev-item" onclick="window.open('https://xian401.github.io/Xian-Portfolio-/', '_blank')" style="cursor: pointer;">
+                        <span class="dev-link">Achera, Christian</span>
+                        <span class="dev-badge"><i class="fa-solid fa-circle-check"></i> Verified</span>
+                    </li>
+                    <li class="dev-item" onclick="window.open('https://nathanmontaniel.github.io/project/folio.html', '_blank')" style="cursor: pointer;">
+                        <span class="dev-link">Montaniel, Nathan</span>
+                        <span class="dev-badge"><i class="fa-solid fa-circle-check"></i> Verified</span>
+                    </li>
+                    <li class="dev-item" onclick="window.open('https://sevastianesuni.github.io/Suni-Sevastiane-F.-Portfolio/htmlXcss.html', '_blank')" style="cursor: pointer;">
+                        <span class="dev-link">Suni, Sevastiane</span>
+                        <span class="dev-badge"><i class="fa-solid fa-circle-check"></i> Verified</span>
+                    </li>
+                    <li class="dev-item" onclick="window.open('https://xian401.github.io/JM-Gutierrez-Portfolio/', '_blank')" style="cursor: pointer;">
+                        <span class="dev-link">Gutierrez, Jomedes</span>
+                        <span class="dev-badge"><i class="fa-solid fa-circle-check"></i> Verified</span>
+                    </li>
+                    <li class="dev-item" onclick="window.open('https://spiffy-liger-533c18.netlify.app/', '_blank')" style="cursor: pointer;">
+                        <span class="dev-link">Estrada, Juan</span>
+                        <span class="dev-badge"><i class="fa-solid fa-circle-check"></i> Verified</span>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- New University Contacts Section -->
+            <div class="footer-contacts">
+                <h3>PHINMA - University of Pangasinan</h3>
+                <ul>
+                    <li>
+                        <span class="contact-icon">📍</span>
+                        <a href="https://maps.app.goo.gl/M9T3QYsUNNCgmwbs5">Arellano Street, Dagupan City
+                        </br> 2400, Pangasinan</a>
+                    </li>
+                    <li>
+                        <span class="contact-icon">✉️</span>
+                        <a href="mailto:info.up@phinmaed.com">info.up@phinmaed.com</a>
+                    </li>
+                    <li>
+                        <span class="contact-icon">📞</span>
+                        <a href="tel:+63 995-078-5660">+63 995-078-5660</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="footer-bottom-line" style="font-family: italic;">
+            &copy; 2026 Student Complaint & Feedback Website  ITE 399 - HCI
+        </div>
+    </footer>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="loader-spinner"></div>
+        <div id="loadingText" class="loading-text">Logging out...</div>
+    </div>
+
+    <!-- Chatbot Icon -->
+    <a href="#" class="chatbot-icon" aria-label="Chatbot" onclick="toggleChatbot(event)">
+        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+    </a>
+
+    <!-- Chatbot Window -->
+    <div id="chatbotWindow" class="chatbot-window">
+        <div class="chatbot-header">
+            <h4>Support Bot</h4>
+            <span class="close-chat" onclick="toggleChatbot(event)">&times;</span>
+        </div>
+        <div class="chatbot-messages" id="chatbotMessages">
+        </div>
+        <div class="chatbot-quick-actions">
+            <button onclick="sendQuickAction('File Complaint')">💬 File Complaint</button>
+            <button onclick="sendQuickAction('Give Feedback')">👍 Give Feedback</button>
+            <button onclick="sendQuickAction('Track Ticket')">🔍 Track Ticket</button>
+            <button onclick="sendQuickAction('Thank you')">🙏 Thank you</button>
+        </div>
+        <div class="chatbot-input">
+            <input type="text" id="chatInput" placeholder="Type a message..." onkeypress="handleChatKeyPress(event)">
+            <button onclick="sendChatMessage()">Send</button>
+        </div>
+    </div>
+
+    <script>
+        function setMode(mode) {
+            const cToggle = document.getElementById('cToggle');
+            const fToggle = document.getElementById('fToggle');
+            const typeInput = document.getElementById('submissionType');
+            const submitBtn = document.getElementById('submitBtn');
+            const detailText = document.getElementById('detailText');
+
+            if (mode === 'complaint') {
+                cToggle.className = 'toggle-btn active-comp';
+                fToggle.className = 'toggle-btn';
+                typeInput.value = 'Complaint';
+                submitBtn.innerText = 'SUBMIT COMPLAINT';
+                submitBtn.style.background = '#d9534f';
+                detailText.placeholder = 'Describe the complaint in detail...';
+            } else {
+                fToggle.className = 'toggle-btn active-feed';
+                cToggle.className = 'toggle-btn';
+                typeInput.value = 'Feedback';
+                submitBtn.innerText = 'SUBMIT FEEDBACK';
+                submitBtn.style.background = '#5cb85c';
+                detailText.placeholder = 'Share your feedback or suggestions...';
+            }
+        }
+
+            document.querySelectorAll('label.identity-option').forEach(label => {
+                label.style.cursor = 'pointer';
+                label.addEventListener('click', function(event) {
+                    toggleIdentity({ currentTarget: this.querySelector('input') });
+                });
+            });
+
+        function toggleIdentity(eventData) {
+            const identityType = document.querySelector('input[name="identityType"]:checked').value;
+            const studentField = document.getElementById('studentNumberField');
+            const studentInput = document.getElementById('studentNumber');
+            const options = document.querySelectorAll('.identity-option');
+
+            options.forEach(opt => opt.classList.remove('active'));
+            eventData.currentTarget.parentElement.classList.add('active');
+
+            if (identityType === 'anonymous') {
+                studentField.style.display = 'none';
+                studentInput.required = false;
+                studentInput.value = '';
+            } else {
+                studentField.style.display = 'block';
+                studentInput.required = true;
+                studentInput.focus();
+            }
+        }
+
+        // Initialize - no default selection, field hidden
+        document.addEventListener('DOMContentLoaded', function() {
+            document.querySelectorAll('label.identity-option').forEach(label => {
+                label.style.cursor = 'pointer';
+                label.addEventListener('click', function(event) {
+                    toggleIdentity({ currentTarget: this.querySelector('input') });
+                });
+            });
+            document.getElementById('studentNumberField').style.display = 'none';
+        });
+
+        // Initialize identity field on page load (hide by default)
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('studentNumberField').style.display = 'none';
+        });
+
+        function generateTicketNumber() {
+            // Format: TKT-YYYYMMDD-RANDOMNUMBER
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const random = Math.floor(Math.random() * 100000).toString().padStart(5, '0');
+            return `TKT-${year}${month}${day}-${random}`;
+        }
+
+        function showTicketModal(ticketNumber) {
+            document.getElementById('ticketNumberDisplay').innerText = ticketNumber;
+            document.getElementById('ticketModal').style.display = 'flex';
+        }
+
+        let hasCopiedTicket = false;
+        let hasSeenCopyWarning = false;
+
+function closeTicketModal() {
+            if (!hasCopiedTicket && !hasSeenCopyWarning) {
+                showAlert("Action Required", "Please copy the code to track your submission");
+                hasSeenCopyWarning = true;
+                return;
+            }
+            document.getElementById('ticketModal').style.display = 'none';
+            document.getElementById('mainForm').reset();
+            // Reset identity field state
+            document.getElementById('studentNumberField').style.display = 'none';
+            document.querySelectorAll('input[name="identityType"]').forEach(r => r.checked = false);
+            document.querySelectorAll('.identity-option').forEach(opt => opt.classList.remove('active'));
+            setMode('complaint'); // Reset to default mode
+            hasCopiedTicket = false;
+            hasSeenCopyWarning = false;
+        }
+
+
+        document.getElementById('resetBtn').addEventListener('click', function() {
+            showConfirm('Reset Form', 'Are you sure to reset this form?', 'Reset', 'ppbtn-danger', function() {
+                document.getElementById('mainForm').reset();
+                document.getElementById('studentNumberField').style.display = 'none';
+                document.querySelectorAll('input[name="identityType"]').forEach(r => r.checked = false);
+                document.querySelectorAll('.identity-option').forEach(opt => opt.classList.remove('active'));
+                setMode('complaint'); // Reset to complaint mode
+            });
+        });
+
+        function copyTicket() {
+            hasCopiedTicket = true;
+            const ticketText = document.getElementById('ticketNumberDisplay').innerText;
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(ticketText).then(() => {
+                    showAlert('Success', 'Ticket number copied to clipboard!');
+                }).catch(err => {
+                    console.error('Failed to copy: ', err);
+                });
+            } else {
+                const tempInput = document.createElement('input');
+                tempInput.value = ticketText;
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                try {
+                    document.execCommand('copy');
+                    showAlert('Success', 'Ticket number copied to clipboard!');
+                } catch (e) {
+                    console.error('Failed to copy', e);
+                }
+                document.body.removeChild(tempInput);
+            }
+        }
+
+// Handle form submission with confirmation
+        document.getElementById('mainForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            showConfirm(
+                'Confirm Submission', 
+                'Are you sure to submit this form?', 
+                'Yes, Submit', 
+                'ppbtn-ok', 
+                function() {
+                    const ticketNumber = generateTicketNumber();
+
+                    // Collect form data
+                    const formData = {
+                        ticketNumber: ticketNumber,
+                        type: document.getElementById('submissionType').value,
+                        identityType: document.querySelector('input[name="identityType"]:checked')?.value || 'anonymous',
+                        studentNumber: document.getElementById('studentNumber').value || 'Anonymous',
+                        category: document.querySelector('select[name="category"]').value,
+                        subject: document.querySelector('input[name="subject"]').value,
+                        details: document.querySelector('textarea[name="details"]').value,
+                        submittedDate: new Date().toLocaleString(),
+                        status: 'Pending'
+                    };
+
+                    // Save to localStorage
+                    saveTicketToStorage(ticketNumber, formData);
+
+                    // Show success toast
+                    showToast('Submitted Successfully!', 'Your complaint/feedback has been submitted. Please copy your ticket number.', 'success');
+
+                    // Store ticket number in a hidden field (for potential future use)
+                    const ticketField = document.createElement('input');
+                    ticketField.type = 'hidden';
+                    ticketField.name = 'ticketNumber';
+                    ticketField.value = ticketNumber;
+                    this.appendChild(ticketField);
+
+                    // Show ticket modal
+                    showTicketModal(ticketNumber);
+                }.bind(this)
+            );
+        });
+
+        // Save ticket to localStorage
+        function saveTicketToStorage(ticketNumber, data) {
+            // Ensure adminNote exists (backward compatible)
+            let allTickets = JSON.parse(localStorage.getItem('feedback_tickets')) || {};
+            allTickets[ticketNumber] = data;
+            localStorage.setItem('feedback_tickets', JSON.stringify(allTickets));
+        }
+
+        // Track Ticket Functions
+        document.getElementById('trackForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            const ticketNumber = document.getElementById('searchTicket').value.trim();
+            trackTicket(ticketNumber);
+        });
+
+        function trackTicket(ticketNumber) {
+            // Retrieve from localStorage
+            const allTickets = JSON.parse(localStorage.getItem('feedback_tickets')) || {};
+            const ticketData = allTickets[ticketNumber];
+
+            if (ticketData) {
+                displayTrackResult(ticketData);
+            } else {
+                showNoResult();
+            }
+        }
+
+        function displayTrackResult(data) {
+            document.getElementById('resultTicketNumber').innerText = data.ticketNumber;
+            document.getElementById('resultStatus').innerText = data.status;
+            document.getElementById('resultStatus').className = 'status-badge status-' + data.status.toLowerCase().replace(' ', '-');
+            
+            // Add admin note if present
+            let noteHtml = '';
+            if (data.adminNote && data.adminNote.trim()) {
+                noteHtml = `
+                <div class="result-item">
+                    <strong>Admin Note:</strong>
+                    <span title="Admin resolution message">${data.adminNote}</span>
+                </div>`;
+            }
+            
+            const ticketResult = document.querySelector('.ticket-result');
+            ticketResult.innerHTML = `
+                <div class="result-item">
+                    <strong>Ticket Number:</strong>
+                    <span>${data.ticketNumber}</span>
+                </div>
+                <div class="result-item">
+                    <strong>Status:</strong>
+                    <span class="status-badge status-${data.status.toLowerCase().replace(' ', '-')}">${data.status}</span>
+                </div>
+                ${noteHtml}
+                <button class="submit-btn" onclick="resetTrack()" style="margin-top: 10px;">Search Another Ticket</button>
+            `;
+
+            document.getElementById('trackResult').style.display = 'block';
+            document.getElementById('trackNoResult').style.display = 'none';
+        }
+
+        function showNoResult() {
+            document.getElementById('trackResult').style.display = 'none';
+            document.getElementById('trackNoResult').style.display = 'block';
+        }
+
+        function resetTrack() {
+            document.getElementById('searchTicket').value = '';
+            document.getElementById('trackResult').style.display = 'none';
+            document.getElementById('trackNoResult').style.display = 'none';
+            document.getElementById('searchTicket').focus();
+        }
+
+        // Chatbot Functions
+        let _chatOpened = false;
+        function toggleChatbot(e) {
+            e.preventDefault();
+            const win = document.getElementById('chatbotWindow');
+            if (win.style.display === 'none' || win.style.display === '') {
+                win.style.display = 'flex';
+                // Type the greeting only the very first time it's opened
+                if (!_chatOpened) {
+                    _chatOpened = true;
+                    setTimeout(() => {
+                        typeBotMessage('Hello! How can I help you today? You can ask me about submitting a complaint, giving feedback, or tracking a ticket.');
+                    }, 300);
+                }
+            } else {
+                win.style.display = 'none';
+            }
+        }
+
+        function handleChatKeyPress(e) {
+            if (e.key === 'Enter') {
+                sendChatMessage();
+            }
+        }
+
+        function sendQuickAction(text) {
+            const inputField = document.getElementById('chatInput');
+            inputField.value = text;
+            sendChatMessage();
+        }
+
+        function sendChatMessage() {
+            const inputField = document.getElementById('chatInput');
+            const message = inputField.value.trim();
+            if (!message) return;
+
+            addChatMessage('user-message', message);
+            inputField.value = '';
+
+            // Show typing indicator
+            const messageArea = document.getElementById('chatbotMessages');
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'typing-indicator';
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = '<span></span><span></span><span></span>';
+            messageArea.appendChild(typingDiv);
+            messageArea.scrollTop = messageArea.scrollHeight;
+
+            // Wait 1 second, remove indicator, and type response
+            setTimeout(() => {
+                const response = getLogicalResponse(message.toLowerCase());
+                typingDiv.remove();
+
+                // Two-part response: show first bubble, then a pause, then second bubble
+                if (Array.isArray(response)) {
+                    typeBotMessage(response[0]);
+                    setTimeout(() => {
+                        const typing2 = document.createElement('div');
+                        typing2.className = 'typing-indicator';
+                        typing2.innerHTML = '<span></span><span></span><span></span>';
+                        messageArea.appendChild(typing2);
+                        messageArea.scrollTop = messageArea.scrollHeight;
+                        setTimeout(() => {
+                            typing2.remove();
+                            typeBotMessage(response[1]);
+                        }, 1500);
+                    }, response[0].length * 35 + 400);
+                } else {
+                    typeBotMessage(response);
+                }
+            }, 1000);
+        }
+
+        function addChatMessage(className, text) {
+            const messageArea = document.getElementById('chatbotMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'chat-message ' + className;
+            messageDiv.innerText = text;
+            messageArea.appendChild(messageDiv);
+            messageArea.scrollTop = messageArea.scrollHeight;
+        }
+
+        function typeBotMessage(text) {
+            const messageArea = document.getElementById('chatbotMessages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'chat-message bot-message';
+            messageArea.appendChild(messageDiv);
+            
+            // Convert newlines to <br> for display
+            const htmlText = text.replace(/\n/g, '<br>');
+            let i = 0;
+            const typingSpeed = 30; // ms per character
+            
+            function typeWriter() {
+                if (i < htmlText.length) {
+                    // Skip over HTML tags instantly
+                    if (htmlText[i] === '<') {
+                        const closeIdx = htmlText.indexOf('>', i);
+                        if (closeIdx !== -1) {
+                            messageDiv.innerHTML += htmlText.substring(i, closeIdx + 1);
+                            i = closeIdx + 1;
+                            messageArea.scrollTop = messageArea.scrollHeight;
+                            setTimeout(typeWriter, typingSpeed);
+                            return;
+                        }
+                    }
+                    messageDiv.innerHTML += htmlText.charAt(i);
+                    i++;
+                    messageArea.scrollTop = messageArea.scrollHeight;
+                    setTimeout(typeWriter, typingSpeed);
+                }
+            }
+            
+            typeWriter();
+        }
+
+        function getLogicalResponse(msg) {
+            // Math joke easter egg — two-part response
+            if (/\d+\s*[\+\-\*\/x]\s*\d+/.test(msg) || msg.includes('1+1') || msg.includes('1 + 1') || msg.includes('math') || msg.includes('calculate') || msg.includes('compute')) {
+                return ["Uhhmmm...", "11"];
+            }
+            // Ilocos empanada easter egg 🥟
+            if (msg.includes('ilocos empanada') || msg.includes('ilokos empanada') || msg.includes('empanada') || msg.includes('ilocos') || msg.includes('ilokos')) {
+                return "Hawak mo ang beat. Hawak mo ang beat. Dubai Chewy Cookie, ano tara? Ilocos empanada, ano tara? Nung isang araw nagmamaneho sa Cubao. Beep beep beep. Dubidubidapdap. Maglaro tayo. Maglaro? Gagayahin mo ako. 🥟";
+            }
+            if (msg.includes('hello') || msg.includes('hi') || msg.includes('hey')) {
+                return "Hello again! You can ask me about complaints, feedback, or ticket tracking.";
+            } else if (msg.includes('thank you') || msg.includes('thankyou') || msg.includes('thanks')) {
+                return "Welcome😊 ";
+            } else if (msg.includes('sino ang pinaka maganda na teacher') || msg.includes('maganda') || msg.includes('pretty') || msg.includes('best intructor') || msg.includes('best instructor') || msg.includes('mabait') || msg.includes('kind')) {
+                return "Si Ma'am Rhea Grace Martinez";
+            } else if (msg.includes('complaint') || msg.includes('report') || msg.includes('issue')) {
+                return "To file a complaint, please scroll to the 'Submit Your Complaint | Feedback' section, select the 'FILE COMPLAINT' button, and fill out the form.";
+            } else if (msg.includes('feedback') || msg.includes('suggestion')) {
+                return "We value your feedback! Scroll down to the form section, click on 'GIVE FEEDBACK', and share your thoughts with us.";
+            } else if (msg.includes('track') || msg.includes('ticket') || msg.includes('status')) {
+                return "To check your submission status, go to the 'Track Your Ticket' section near the bottom of the page and enter your ticket number (e.g., TKT-20260330-12345).";
+            } else if (msg.includes('who made this website') || msg.includes('who created this website') || msg.includes('who built this website') || msg.includes('who developed this website') || msg.includes('developer') || msg.includes('creator') || msg.includes('gumawa') || msg.includes('sino gumawa') || msg.includes('sino ang gumawa') || msg.includes('sino ang developer') || msg.includes('who are the') || msg.includes('members') || msg.includes('team')) {
+                return "This website was developed by:\n1. Achera, Christian\n2. Montaniel, Nathan\n3. Suni, Sevastiane\n4. Gutierrez, Jomedes\n5. Estrada, Juan";
+            } else if (msg.includes('urgent') || msg.includes('safety') || msg.includes('immediate')) {
+                return "If this is an urgent matter or involves safety, DO NOT wait for a website response! Please contact the Developer Team or CSDL directly immediately.";
+            } else {
+                return "I'm sorry, I don't quite understand that. Try asking about 'complaint', 'feedback', or 'track ticket'.";
+            }
+        }
+
+        // ---- Custom Popup System ----
+        let _ppCallback = null;
+        function _showPopup(title, msg, actions) {
+            document.getElementById('popupTitle').textContent = title;
+            document.getElementById('popupMsg').textContent = msg;
+            document.getElementById('popupActions').innerHTML = actions;
+            const overlay = document.getElementById('popupOverlay');
+            overlay.style.display = 'flex';
+        }
+        function closePopup() {
+            document.getElementById('popupOverlay').style.display = 'none';
+            _ppCallback = null;
+        }
+        function confirmPopup() {
+            document.getElementById('popupOverlay').style.display = 'none';
+            if (_ppCallback) _ppCallback();
+            _ppCallback = null;
+        }
+        function showAlert(title, msg) {
+            _showPopup(title, msg,
+                `<button class="ppbtn ppbtn-ok" onclick="closePopup()">OK</button>`);
+        }
+        function showConfirm(title, msg, label, cls, cb) {
+            _ppCallback = cb;
+            _showPopup(title, msg,
+                `<button class="ppbtn ppbtn-cancel" onclick="closePopup()">Cancel</button>
+                 <button class="ppbtn ${cls}" onclick="confirmPopup()">${label}</button>`);
+        }
+        // ---- End Custom Popup System ----
+
+        function handleLogout(e) {
+            e.preventDefault();
+            showConfirm('Log Out', 'Are you sure you want to log out?',
+                'Log Out', 'ppbtn-danger', function() {
+                    const overlay = document.getElementById('loadingOverlay');
+                    overlay.style.display = 'flex';
+                    
+                    localStorage.removeItem('studentEmail');
+                    setTimeout(() => {
+                        window.location.href = 'login.html';
+                    }, 1200);
+                });
+        }
+
+        // ---- Toast Notification System ----
+        function showToast(title, msg, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-xmark',
+                info: 'fa-circle-info'
+            };
+
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type]} toast-icon" style="color: var(--theme-color)"></i>
+                <div class="toast-content">
+                    <h4>${title}</h4>
+                    <p>${msg}</p>
+                </div>
+            `;
+            
+            container.appendChild(toast);
+            setTimeout(() => toast.classList.add('show'), 100);
+            
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 400);
+            }, 3500);
+        }
+
+        // ---- Hide Skeleton on Load ----
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const loader = document.getElementById('skeletonLoader');
+                loader.style.transition = 'opacity 0.6s';
+                loader.style.opacity = '0';
+                setTimeout(() => loader.remove(), 600);
+            }, 800); // 0.8s for that "pulsing" start feel
+        });
+    </script>
+
+</body>
+
+</html>
